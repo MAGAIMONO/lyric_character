@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歌詞リップシンク タイミングレコーダー | Lyric Lip-Sync Recorder</title>
+    <meta name="description" content="MP3楽曲に合わせてスペースキーを押し、歌詞1文字ごとの発声タイミング（ミリ秒）を高精度に記録・編集するWebアプリ。AI動画制作・字幕作成に最適。">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0c10;
+            --bg-card: rgba(22, 27, 34, 0.75);
+            --bg-card-hover: rgba(30, 38, 48, 0.85);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --border-active: #38bdf8;
+            
+            --primary: #38bdf8;
+            --primary-glow: rgba(56, 189, 248, 0.35);
+            --secondary: #a855f7;
+            --accent-green: #34d399;
+            --accent-pink: #f472b6;
+            --accent-yellow: #fbbf24;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-dim: #4b5563;
+
+            --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.08) 0%, transparent 45%);
+        }
+
+        /* HEADER */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 28px;
+            background: rgba(10, 12, 16, 0.85);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 16px var(--primary-glow);
+        }
+
+        .brand-icon svg {
+            width: 20px;
+            height: 20px;
+            fill: #fff;
+        }
+
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #fff, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* BUTTONS */
+        .btn {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            border-color: rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #7e22ce);
+            border: none;
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #0369a1, #6b21a8);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.45);
+        }
+
+        .btn-accent {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .btn-accent:hover {
+            background: rgba(56, 189, 248, 0.25);
+            box-shadow: 0 0 12px var(--primary-glow);
+        }
+
+        /* MAIN APP CONTAINER */
+        main {
+            flex: 1;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* FILE SETUP CONTAINER */
+        .file-inputs-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .drop-zone {
+            background: var(--bg-card);
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .drop-zone input[type="file"] {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .drop-zone-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .drop-zone-content strong {
+            color: var(--text-main);
+        }
+
+        .drop-zone-icon {
+            font-size: 1.5rem;
+            color: var(--primary);
+        }
+
+        /* PROMPTER VIEW (MAIN STAGE) */
+        .prompter-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(56, 189, 248, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 240px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .prompter-status-badge {
+            position: absolute;
+            top: 16px;
+            left: 20px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .status-dot.recording {
+            background: var(--accent-pink);
+            box-shadow: 0 0 10px var(--accent-pink);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .line-display {
+            width: 100%;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Current Line */
+        .line-current {
+            font-size: 2.8rem;
+            font-weight: 900;
+            line-height: 1.3;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+            min-height: 72px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 2px;
+        }
+
+        /* Character styling inside current line */
+        .char-item {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2px 6px;
+            border-radius: 8px;
+            transition: all 0.15s ease;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .char-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* States */
+        .char-item.recorded {
+            color: var(--accent-green);
+            text-shadow: 0 0 12px rgba(52, 211, 153, 0.5);
+        }
+
+        .char-item.active {
+            color: #fff;
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.3), rgba(168, 85, 247, 0.3));
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 20px var(--primary-glow);
+            transform: scale(1.18);
+            z-index: 10;
+        }
+
+        .char-item.active::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            width: 12px;
+            height: 3px;
+            background: var(--primary);
+            border-radius: 2px;
+            box-shadow: 0 0 8px var(--primary);
+        }
+
+        .char-item.unrecorded {
+            color: rgba(243, 244, 246, 0.35);
+        }
+
+        .char-timestamp {
+            font-size: 0.65rem;
+            font-family: var(--font-mono);
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 2px;
+            font-weight: 500;
+        }
+
+        .pause-badge {
+            background: rgba(251, 191, 36, 0.25);
+            border: 1px solid var(--accent-yellow);
+            color: var(--accent-yellow);
+            font-size: 0.8rem;
+            font-family: var(--font-mono);
+            padding: 4px 10px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin: 2px 4px;
+            box-shadow: 0 0 10px rgba(251, 191, 36, 0.2);
+            cursor: pointer;
+        }
+
+        .pause-badge:hover {
+            background: rgba(251, 191, 36, 0.4);
+        }
+
+        /* Next Line */
+        .line-next {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: rgba(156, 163, 175, 0.5);
+            letter-spacing: 1px;
+            min-height: 36px;
+        }
+
+        /* KEY GUIDES BAR */
+        .key-guides-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 10px 20px;
+            border-radius: 12px;
+            flex-wrap: wrap;
+        }
+
+        .key-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        kbd {
+            background: linear-gradient(180deg, #1f2937, #111827);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+            color: #fff;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 5px;
+        }
+
+        kbd.highlight {
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        /* AUDIO PLAYER & WAVEFORM */
+        .player-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .waveform-wrapper {
+            width: 100%;
+            height: 70px;
+            background: rgba(10, 12, 16, 0.7);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        canvas#waveformCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .waveform-playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #f43f5e;
+            box-shadow: 0 0 10px #f43f5e;
+            pointer-events: none;
+            left: 0%;
+            z-index: 5;
+        }
+
+        .player-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .controls-left, .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .play-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            color: #fff;
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 16px var(--primary-glow);
+            transition: all 0.2s ease;
+        }
+
+        .play-btn:hover {
+            transform: scale(1.06);
+            box-shadow: 0 0 24px var(--primary-glow);
+        }
+
+        .time-display {
+            font-family: var(--font-mono);
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            min-width: 140px;
+        }
+
+        .speed-selector {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .speed-option {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            border-radius: 5px;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.2s ease;
+        }
+
+        .speed-option.active {
+            background: var(--primary);
+            color: #000;
+        }
+
+        /* EDIT & TIMESTAMP TABLE VIEW */
+        .editor-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-title {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .lyrics-input-modal {
+            width: 100%;
+            min-height: 120px;
+            background: rgba(10, 12, 16, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+        }
+
+        .lyrics-input-modal:focus {
+            border-color: var(--primary);
+        }
+
+        /* TIMELINE TABLE */
+        .timeline-table-container {
+            max-height: 320px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: rgba(10, 12, 16, 0.5);
+        }
+
+        .timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+
+        .timeline-table th {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 10px 14px;
+            color: var(--text-muted);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .timeline-table td {
+            padding: 8px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-family: var(--font-mono);
+        }
+
+        .timeline-table tr:hover {
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .timeline-table tr.active-row {
+            background: rgba(56, 189, 248, 0.12);
+        }
+
+        .edit-time-input {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--primary);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            width: 90px;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+        .edit-time-input:focus {
+            background: #1e293b;
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        /* MODAL / EXPORT DIALOG */
+        .export-modal-backdrop {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+
+        .export-modal-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .export-modal {
+            background: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 600px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .export-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .export-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .export-card:hover {
+            border-color: var(--primary);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .export-card-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .export-card-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .export-preview {
+            width: 100%;
+            height: 180px;
+            background: #05070a;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            white-space: pre-wrap;
+            overflow-y: auto;
+        }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+            </div>
+            <div class="brand-title">Lyric Lip-Sync Recorder</div>
+        </div>
+        <div class="header-actions">
+            <button class="btn" id="loadProjectBtn">
+                📁 プロジェクト開く (JSON)
+                <input type="file" id="projectFileInput" accept=".json" style="display:none;">
+            </button>
+            <button class="btn btn-accent" id="exportBtn">
+                💾 記録データの保存 / 形式変換
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN -->
+    <main>
+        <!-- FILE INPUT AREA -->
+        <div class="file-inputs-container">
+            <div class="drop-zone" id="audioDropZone">
+                <input type="file" id="audioFileInput" accept="audio/*">
+                <div class="drop-zone-content">
+                    <span class="drop-zone-icon">🎵</span>
+                    <div>
+                        <strong id="audioFileName">1. MP3 / 音声ファイルを選択</strong>
+                        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">ドラッグ＆ドロップまたはクリック</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="drop-zone" id="lyricsDropZone">
+                <input type="file" id="lyricsFileInput" accept=".txt">
+                <div class="drop-zone-content">
+                    <span class="drop-zone-icon">📝</span>
+                    <div>
+                        <strong id="lyricsFileName">2. 歌詞テキストファイルを選択</strong>
+                        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">または下部エリアに直接貼り付け</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROMPTER STAGE (2 LINES DISPLAY) -->
+        <div class="prompter-card">
+            <div class="prompter-status-badge">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">待機中</span>
+            </div>
+
+            <div class="line-display">
+                <!-- Current Active Line -->
+                <div class="line-current" id="currentLineDisplay">
+                    <span style="font-size:1.2rem; color:var(--text-muted); font-weight:400;">
+                        音声と歌詞ファイルを読み込むとここに表示されます
+                    </span>
+                </div>
+                <!-- Next Line Preview -->
+                <div class="line-next" id="nextLineDisplay"></div>
+            </div>
+        </div>
+
+        <!-- KEY GUIDES BAR -->
+        <div class="key-guides-bar">
+            <div class="key-badge"><kbd class="highlight">Space</kbd> 1文字進めて刻む</div>
+            <div class="key-badge"><kbd>Enter</kbd> / <kbd>Tab</kbd> 無音・間奏 [無音] ノード挿入</div>
+            <div class="key-badge"><kbd>Backspace</kbd> 1文字戻る (修正)</div>
+            <div class="key-badge"><kbd>Shift</kbd>+<kbd>Space</kbd> 再生 / 一時停止</div>
+            <div class="key-badge"><kbd>←</kbd> / <kbd>→</kbd> 1秒シーク</div>
+        </div>
+
+        <!-- AUDIO PLAYER & WAVEFORM -->
+        <div class="player-card">
+            <div class="waveform-wrapper" id="waveformWrapper">
+                <canvas id="waveformCanvas"></canvas>
+                <div class="waveform-playhead" id="playhead"></div>
+            </div>
+
+            <div class="player-controls">
+                <div class="controls-left">
+                    <button class="play-btn" id="playPauseBtn">▶</button>
+                    <div class="time-display" id="timeDisplay">00:00.000 / 00:00.000</div>
+                </div>
+
+                <div class="controls-right">
+                    <span style="font-size:0.8rem; color:var(--text-muted);">再生速度:</span>
+                    <div class="speed-selector">
+                        <div class="speed-option" data-speed="0.25">0.25x</div>
+                        <div class="speed-option" data-speed="0.5">0.5x</div>
+                        <div class="speed-option" data-speed="0.75">0.75x</div>
+                        <div class="speed-option active" data-speed="1.0">1.0x</div>
+                        <div class="speed-option" data-speed="1.25">1.25x</div>
+                        <div class="speed-option" data-speed="1.5">1.5x</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- EDIT & TIMELINE DATA SECTION -->
+        <div class="editor-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <span>📑</span> 歌詞データ / 記録タイムライン
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn" id="applyTextBtn">歌詞をセット・更新</button>
+                    <button class="btn" id="clearTimestampsBtn" style="color:var(--accent-pink);">記録をリセット</button>
+                </div>
+            </div>
+
+            <textarea class="lyrics-input-modal" id="lyricsTextarea" placeholder="ここに歌詞をテキストで直接入力またはペーストできます（改行で行分け）"></textarea>
+
+            <div class="timeline-table-container">
+                <table class="timeline-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">行</th>
+                            <th style="width: 60px;">文字</th>
+                            <th>内容</th>
+                            <th style="width: 140px;">記録時刻 (秒)</th>
+                            <th style="width: 120px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timelineTableBody">
+                        <tr>
+                            <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                                歌詞データが読み込まれるとタイムラインテーブルが生成されます
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- EXPORT MODAL -->
+    <div class="export-modal-backdrop" id="exportModal">
+        <div class="export-modal">
+            <div class="modal-header">
+                <div class="modal-title">💾 記録データのエクスポート</div>
+                <button class="btn" id="closeExportModalBtn">✕</button>
+            </div>
+            
+            <div class="export-options">
+                <div class="export-card" id="exportJsonCard">
+                    <div class="export-card-title">JSON (推奨)</div>
+                    <div class="export-card-desc">全タイムスタンプ＆プロジェクト保存（再読み込み可能）</div>
+                </div>
+                <div class="export-card" id="exportSrtCard">
+                    <div class="export-card-title">SRT 字幕</div>
+                    <div class="export-card-desc">行単位の標準字幕フォーマット</div>
+                </div>
+                <div class="export-card" id="exportCsvCard">
+                    <div class="export-card-title">CSV / Lip-Sync</div>
+                    <div class="export-card-desc">文字とミリ秒タイムスタンプのリスト</div>
+                </div>
+            </div>
+
+            <div class="export-preview" id="exportPreviewArea">出力フォーマットを選択してください...</div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-primary" id="downloadExportFileBtn">ファイルとしてダウンロード</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIO ELEMENT & LOGIC -->
+    <audio id="audioPlayer" style="display:none;"></audio>
+
+    <script>
+        // --- APP STATE ---
+        const state = {
+            audioBuffer: null,
+            audioDuration: 0,
+            isPlaying: false,
+            playbackRate: 1.0,
+            lines: [], // Array of { lineIndex, text, chars: [{ charIndex, text, timestamp: null, isPause: false }] }
+            currentLineIdx: 0,
+            currentCharIdx: 0,
+            audioFileName: '',
+            lyricsRawText: ''
+        };
+
+        // --- DOM ELEMENTS ---
+        const audioPlayer = document.getElementById('audioPlayer');
+        const audioFileInput = document.getElementById('audioFileInput');
+        const lyricsFileInput = document.getElementById('lyricsFileInput');
+        const projectFileInput = document.getElementById('projectFileInput');
+        
+        const audioFileName = document.getElementById('audioFileName');
+        const lyricsFileName = document.getElementById('lyricsFileName');
+        
+        const currentLineDisplay = document.getElementById('currentLineDisplay');
+        const nextLineDisplay = document.getElementById('nextLineDisplay');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const speedOptions = document.querySelectorAll('.speed-option');
+        
+        const waveformCanvas = document.getElementById('waveformCanvas');
+        const waveformWrapper = document.getElementById('waveformWrapper');
+        const playhead = document.getElementById('playhead');
+
+        const lyricsTextarea = document.getElementById('lyricsTextarea');
+        const applyTextBtn = document.getElementById('applyTextBtn');
+        const clearTimestampsBtn = document.getElementById('clearTimestampsBtn');
+        const timelineTableBody = document.getElementById('timelineTableBody');
+
+        const exportBtn = document.getElementById('exportBtn');
+        const loadProjectBtn = document.getElementById('loadProjectBtn');
+        const exportModal = document.getElementById('exportModal');
+        const closeExportModalBtn = document.getElementById('closeExportModalBtn');
+        const exportPreviewArea = document.getElementById('exportPreviewArea');
+        const downloadExportFileBtn = document.getElementById('downloadExportFileBtn');
+        
+        let exportFormat = 'json'; // json, srt, csv
+
+        // --- SAMPLE DEFAULT LYRICS ---
+        const sampleLyrics = "初めまして！リップシンクタイマーへようこそ\nスペースキーを押すと1文字ずつ時間が記録されます\nエンターキーで無音や間奏をマークできます\n途中からの修正もタイムラインクリックで簡単です";
+        lyricsTextarea.value = sampleLyrics;
+
+        // --- INITIALIZATION ---
+        window.addEventListener('DOMContentLoaded', () => {
+            parseAndSetLyrics(lyricsTextarea.value);
+            setupAudioEvents();
+            setupKeyboardEvents();
+            setupWaveformCanvas();
+        });
+
+        // Helper: Tokenize string into Japanese mora units & attach trailing symbols like !, ? to previous character
+        function tokenizeMoraUnits(str) {
+            const rawChars = Array.from(str);
+            const units = [];
+            
+            // Explicit set of small Japanese characters only (拗音・促音の小文字のみ)
+            const smallCharSet = new Set([
+                'ァ','ィ','ゥ','ェ','ォ','ッ','ャ','ュ','ョ','ヮ','ヵ','ヶ',
+                'ぁ','ぃ','ぅ','ぇ','ぉ','っ','ゃ','ゅ','ょ','ゎ',
+                'ｧ','ｨ','ｩ','ｪ','ｫ','ｯ','ｬ','ｭ','ｮ'
+            ]);
+
+            // Set of symbols that should be merged with the preceding character (感嘆符・疑問符・記号)
+            const symbolSet = new Set([
+                '！','？','!','?','♪','♡','☆','★','…','。','、','～','~','”','"'
+            ]);
+
+            for (let i = 0; i < rawChars.length; i++) {
+                let unitStr = rawChars[i];
+
+                // If next character is a small kana, merge into 1 mora unit (e.g. "ファ", "キョ")
+                if (i + 1 < rawChars.length && smallCharSet.has(rawChars[i + 1])) {
+                    unitStr += rawChars[i + 1];
+                    i++;
+                }
+
+                // Attach any trailing symbols (!, ?, ！？, etc.) to the preceding character unit
+                while (i + 1 < rawChars.length && symbolSet.has(rawChars[i + 1])) {
+                    unitStr += rawChars[i + 1];
+                    i++;
+                }
+
+                units.push(unitStr);
+            }
+            return units;
+        }
+
+        // --- LYRICS PARSER ---
+        function parseAndSetLyrics(text) {
+            state.lyricsRawText = text;
+            const rawLines = text.split('\n');
+            state.lines = [];
+            
+            let globalCharCounter = 0;
+            let validLineIdx = 0;
+            rawLines.forEach((lineStr) => {
+                // Remove meta tags like [Intro] AND remove all half-width & full-width spaces
+                const cleanLine = lineStr
+                    .replace(/\[.*?\]/g, '')
+                    .replace(/【.*?】/g, '')
+                    .replace(/［.*?］/g, '')
+                    .replace(/[\s　]+/g, '') // Ignore all spaces
+                    .trim();
+
+                // Skip line if empty
+                if (!cleanLine) return;
+
+                const chars = [];
+                // Tokenize into 1-sound units (handling "ファ", "キョ", "シュ" etc.)
+                const moraTokens = tokenizeMoraUnits(cleanLine);
+                moraTokens.forEach((unitStr, charIdx) => {
+                    chars.push({
+                        charIndex: charIdx,
+                        globalIndex: globalCharCounter++,
+                        text: unitStr,
+                        timestamp: null,
+                        isPause: false
+                    });
+                });
+                state.lines.push({
+                    lineIndex: validLineIdx++,
+                    text: cleanLine,
+                    chars: chars
+                });
+            });
+
+            // Reset cursor
+            state.currentLineIdx = 0;
+            state.currentCharIdx = 0;
+
+            renderPrompter();
+            renderTimelineTable();
+        }
+
+        // --- PROMPTER RENDERER (2 LINES DISPLAY) ---
+        function renderPrompter() {
+            if (state.lines.length === 0) {
+                currentLineDisplay.innerHTML = `<span style="font-size:1.2rem; color:var(--text-muted);">歌詞が設定されていません</span>`;
+                nextLineDisplay.textContent = '';
+                return;
+            }
+
+            const currentLine = state.lines[state.currentLineIdx];
+            const nextLine = state.lines[state.currentLineIdx + 1];
+
+            // Render Current Line
+            if (currentLine) {
+                let html = '';
+                currentLine.chars.forEach((c, idx) => {
+                    if (c.isPause) {
+                        // Render Pause Node Badge
+                        const timeStr = c.timestamp !== null ? c.timestamp.toFixed(2) + 's' : '';
+                        html += `
+                            <div class="pause-badge" title="クリックでこの無音タイムスタンプへ" onclick="jumpToChar(${state.currentLineIdx}, ${idx})">
+                                🎵 無音 ${timeStr}
+                            </div>
+                        `;
+                    } else {
+                        // Render Normal Character
+                        let statusClass = 'unrecorded';
+                        if (c.timestamp !== null) {
+                            statusClass = 'recorded';
+                        }
+                        if (idx === state.currentCharIdx) {
+                            statusClass = 'active';
+                        }
+
+                        const timeStr = c.timestamp !== null ? c.timestamp.toFixed(2) + 's' : '';
+                        
+                        html += `
+                            <div class="char-item ${statusClass}" data-line="${state.currentLineIdx}" data-char="${idx}" onclick="jumpToChar(${state.currentLineIdx}, ${idx})">
+                                <div>${escapeHtml(c.text)}</div>
+                                <div class="char-timestamp">${timeStr}</div>
+                            </div>
+                        `;
+                    }
+                });
+                currentLineDisplay.innerHTML = html;
+            } else {
+                currentLineDisplay.innerHTML = `<span style="color:var(--accent-green); font-size:1.8rem;">🎉 全ての歌詞の記録が完了しました！</span>`;
+            }
+
+            // Render Next Line Preview
+            if (nextLine) {
+                const cleanText = nextLine.chars.filter(c => !c.isPause).map(c => c.text).join('');
+                nextLineDisplay.textContent = `次: ${cleanText}`;
+            } else {
+                nextLineDisplay.textContent = state.currentLineIdx < state.lines.length ? '（最後の行です）' : '';
+            }
+
+            // Update status indicator
+            if (state.isPlaying) {
+                statusDot.classList.add('recording');
+                statusText.textContent = 'REC 再生＆記録中';
+            } else {
+                statusDot.classList.remove('recording');
+                statusText.textContent = '停止中';
+            }
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        // --- KEYBOARD RECORDING SYSTEM ---
+        function setupKeyboardEvents() {
+            window.addEventListener('keydown', (e) => {
+                // Ignore key events if focused on text input / textarea
+                if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) {
+                    return;
+                }
+
+                // Prevent default scrolling for control keys
+                if (['Space', 'Enter', 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                    e.preventDefault();
+                }
+
+                // Remove focus from buttons to prevent double activation
+                if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+                    document.activeElement.blur();
+                }
+
+                // Play / Pause toggle: Shift + Space
+                if (e.code === 'Space' && e.shiftKey) {
+                    togglePlayPause();
+                    return;
+                }
+
+                // 1. Space: Record timestamp for 1 character & advance cursor
+                if (e.code === 'Space') {
+                    recordCurrentCharTimestamp();
+                    return;
+                }
+
+                // 2. Enter / Tab: Insert Pause / Silent Node (Does NOT consume lyrics characters!)
+                if (e.code === 'Enter' || e.code === 'Tab') {
+                    recordPauseNode();
+                    return;
+                }
+
+                // 3. Backspace: Undo / step back 1 element
+                if (e.code === 'Backspace') {
+                    stepBackOneChar();
+                    return;
+                }
+
+                // 4. Arrow Left / Right: Seek 1 second
+                if (e.code === 'ArrowLeft') {
+                    audioPlayer.currentTime = Math.max(0, audioPlayer.currentTime - 1.0);
+                    return;
+                }
+                if (e.code === 'ArrowRight') {
+                    audioPlayer.currentTime = Math.min(state.audioDuration, audioPlayer.currentTime + 1.0);
+                    return;
+                }
+            });
+        }
+
+        // Record Pause/Silence Node (Does NOT consume lyrics character)
+        function recordPauseNode() {
+            if (state.currentLineIdx >= state.lines.length) return;
+            const line = state.lines[state.currentLineIdx];
+
+            const pauseObj = {
+                charIndex: state.currentCharIdx,
+                isPause: true,
+                text: '[無音]',
+                timestamp: audioPlayer.currentTime
+            };
+
+            // Insert pause node before current char index
+            line.chars.splice(state.currentCharIdx, 0, pauseObj);
+            
+            // Re-index charIndex
+            line.chars.forEach((c, idx) => { c.charIndex = idx; });
+
+            // Move cursor to point to the character after inserted pause node
+            state.currentCharIdx++;
+
+            renderPrompter();
+            renderTimelineTable();
+            syncTimelineActiveRow();
+        }
+
+        // Record Timestamp for 1 Character
+        function recordCurrentCharTimestamp() {
+            if (state.currentLineIdx >= state.lines.length) return;
+
+            const line = state.lines[state.currentLineIdx];
+
+            // Skip any pause nodes if cursor points at one
+            while (state.currentCharIdx < line.chars.length && line.chars[state.currentCharIdx].isPause) {
+                state.currentCharIdx++;
+            }
+
+            if (state.currentCharIdx < line.chars.length) {
+                const charObj = line.chars[state.currentCharIdx];
+                charObj.timestamp = audioPlayer.currentTime;
+
+                // Advance cursor
+                state.currentCharIdx++;
+                if (state.currentCharIdx >= line.chars.length) {
+                    // Advance to next line
+                    if (state.currentLineIdx < state.lines.length - 1) {
+                        state.currentLineIdx++;
+                        state.currentCharIdx = 0;
+                    }
+                }
+
+                renderPrompter();
+                renderTimelineTable();
+                syncTimelineActiveRow();
+            }
+        }
+
+        // Undo / Step Back
+        function stepBackOneChar() {
+            let targetLineIdx = state.currentLineIdx;
+            let targetCharIdx = state.currentCharIdx - 1;
+
+            if (targetCharIdx < 0) {
+                if (targetLineIdx > 0) {
+                    targetLineIdx--;
+                    targetCharIdx = state.lines[targetLineIdx].chars.length - 1;
+                } else {
+                    return; // Already at start
+                }
+            }
+
+            const targetLine = state.lines[targetLineIdx];
+            const targetObj = targetLine.chars[targetCharIdx];
+
+            if (targetObj) {
+                if (targetObj.isPause) {
+                    // Remove pause node
+                    targetLine.chars.splice(targetCharIdx, 1);
+                    targetLine.chars.forEach((c, idx) => { c.charIndex = idx; });
+                    state.currentLineIdx = targetLineIdx;
+                    state.currentCharIdx = targetCharIdx;
+                } else {
+                    // Clear character timestamp
+                    targetObj.timestamp = null;
+                    state.currentLineIdx = targetLineIdx;
+                    state.currentCharIdx = targetCharIdx;
+                }
+            }
+
+            renderPrompter();
+            renderTimelineTable();
+            syncTimelineActiveRow();
+        }
+
+        function jumpToChar(lineIdx, charIdx) {
+            state.currentLineIdx = lineIdx;
+            state.currentCharIdx = charIdx;
+            const targetChar = state.lines[lineIdx].chars[charIdx];
+            if (targetChar && targetChar.timestamp !== null) {
+                audioPlayer.currentTime = targetChar.timestamp;
+            }
+            renderPrompter();
+            renderTimelineTable();
+            syncTimelineActiveRow();
+        }
+
+        // --- AUDIO PLAYER & AUDIO CONTEXT ---
+        function setupAudioEvents() {
+            audioFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    loadAudioFile(file);
+                }
+            });
+
+            // Drag and drop for audio
+            const audioDropZone = document.getElementById('audioDropZone');
+            audioDropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                audioDropZone.classList.add('dragover');
+            });
+            audioDropZone.addEventListener('dragleave', () => {
+                audioDropZone.classList.remove('dragover');
+            });
+            audioDropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                audioDropZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    loadAudioFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            // Lyrics file input
+            lyricsFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        lyricsTextarea.value = evt.target.result;
+                        lyricsFileName.textContent = file.name;
+                        parseAndSetLyrics(evt.target.result);
+                    };
+                    reader.readAsText(file);
+                }
+            });
+
+            playPauseBtn.addEventListener('click', togglePlayPause);
+
+            audioPlayer.addEventListener('timeupdate', () => {
+                updateTimeDisplay();
+                updatePlayhead();
+            });
+
+            audioPlayer.addEventListener('ended', () => {
+                state.isPlaying = false;
+                playPauseBtn.textContent = '▶';
+                renderPrompter();
+            });
+
+            // Speed selector
+            speedOptions.forEach(opt => {
+                opt.addEventListener('click', () => {
+                    speedOptions.forEach(o => o.classList.remove('active'));
+                    opt.classList.add('active');
+                    const speed = parseFloat(opt.dataset.speed);
+                    state.playbackRate = speed;
+                    audioPlayer.playbackRate = speed;
+                });
+            });
+
+            // Lyrics textarea update
+            applyTextBtn.addEventListener('click', () => {
+                parseAndSetLyrics(lyricsTextarea.value);
+            });
+
+            clearTimestampsBtn.addEventListener('click', () => {
+                if (confirm('すべての記録タイムスタンプをクリアしますか？')) {
+                    state.lines.forEach(l => l.chars.forEach(c => {
+                        c.timestamp = null;
+                        c.isPause = false;
+                    }));
+                    state.currentLineIdx = 0;
+                    state.currentCharIdx = 0;
+                    renderPrompter();
+                    renderTimelineTable();
+                }
+            });
+        }
+
+        function loadAudioFile(file) {
+            state.audioFileName = file.name;
+            audioFileName.textContent = file.name;
+            
+            const url = URL.createObjectURL(file);
+            audioPlayer.src = url;
+            
+            // Web Audio API Waveform decode
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                audioCtx.decodeAudioData(e.target.result, function(buffer) {
+                    state.audioBuffer = buffer;
+                    state.audioDuration = buffer.duration;
+                    drawWaveform(buffer);
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function togglePlayPause() {
+            if (!audioPlayer.src) {
+                alert('先にMP3/音声ファイルを読み込んでください。');
+                return;
+            }
+            if (state.isPlaying) {
+                audioPlayer.pause();
+                state.isPlaying = false;
+                playPauseBtn.textContent = '▶';
+            } else {
+                audioPlayer.playbackRate = state.playbackRate;
+                audioPlayer.play();
+                state.isPlaying = true;
+                playPauseBtn.textContent = '⏸';
+            }
+            renderPrompter();
+        }
+
+        function updateTimeDisplay() {
+            const current = audioPlayer.currentTime || 0;
+            const duration = audioPlayer.duration || 0;
+            timeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            const ms = Math.floor((seconds % 1) * 1000);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+        }
+
+        // --- WAVEFORM CANVAS ---
+        function setupWaveformCanvas() {
+            window.addEventListener('resize', () => {
+                if (state.audioBuffer) {
+                    drawWaveform(state.audioBuffer);
+                }
+            });
+
+            waveformWrapper.addEventListener('click', (e) => {
+                if (!state.audioDuration) return;
+                const rect = waveformWrapper.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const ratio = clickX / rect.width;
+                audioPlayer.currentTime = ratio * state.audioDuration;
+            });
+        }
+
+        function drawWaveform(buffer) {
+            const width = waveformWrapper.clientWidth;
+            const height = waveformWrapper.clientHeight;
+            waveformCanvas.width = width;
+            waveformCanvas.height = height;
+
+            const ctx = waveformCanvas.getContext('2d');
+            ctx.clearRect(0, 0, width, height);
+
+            const rawData = buffer.getChannelData(0);
+            const samples = width;
+            const blockSize = Math.floor(rawData.length / samples);
+            
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+            ctx.beginPath();
+
+            for (let i = 0; i < samples; i++) {
+                let min = 1.0;
+                let max = -1.0;
+                for (let j = 0; j < blockSize; j++) {
+                    const datum = rawData[i * blockSize + j];
+                    if (datum < min) min = datum;
+                    if (datum > max) max = datum;
+                }
+                const y1 = ((1 + min) * height) / 2;
+                const y2 = ((1 + max) * height) / 2;
+                ctx.fillRect(i, y1, 1, Math.max(1, y2 - y1));
+            }
+        }
+
+        function updatePlayhead() {
+            if (!state.audioDuration) return;
+            const progress = (audioPlayer.currentTime / state.audioDuration) * 100;
+            playhead.style.left = `${progress}%`;
+        }
+
+        // --- TIMELINE TABLE RENDERER ---
+        function renderTimelineTable() {
+            let html = '';
+            let rowCounter = 0;
+
+            state.lines.forEach((line, lineIdx) => {
+                line.chars.forEach((c, charIdx) => {
+                    const isCurrent = (lineIdx === state.currentLineIdx && charIdx === state.currentCharIdx);
+                    const rowClass = isCurrent ? 'active-row' : '';
+                    const timeVal = c.timestamp !== null ? c.timestamp.toFixed(3) : '';
+                    
+                    if (c.isPause) {
+                        html += `
+                            <tr class="${rowClass}" id="t-row-${lineIdx}-${charIdx}">
+                                <td>L${lineIdx + 1}</td>
+                                <td>-</td>
+                                <td style="font-size:0.95rem; font-weight:700; color:var(--accent-yellow)">
+                                    🎵 [無音 / 間奏 / イントロ]
+                                </td>
+                                <td>
+                                    <input type="number" step="0.001" class="edit-time-input" 
+                                        value="${timeVal}" 
+                                        placeholder="未記録"
+                                        onchange="updateTimestampManual(${lineIdx}, ${charIdx}, this.value)">
+                                </td>
+                                <td>
+                                    <button class="btn" style="padding:2px 6px; font-size:0.75rem;" onclick="jumpToChar(${lineIdx}, ${charIdx})">
+                                        🎯 再生
+                                    </button>
+                                    <button class="btn" style="padding:2px 6px; font-size:0.75rem; color:var(--accent-pink);" onclick="deletePauseNode(${lineIdx}, ${charIdx})">
+                                        🗑 削除
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    } else {
+                        html += `
+                            <tr class="${rowClass}" id="t-row-${lineIdx}-${charIdx}">
+                                <td>L${lineIdx + 1}</td>
+                                <td>C${charIdx + 1}</td>
+                                <td style="font-size:1.0rem; font-weight:700; color:var(--text-main)">
+                                    ${escapeHtml(c.text)}
+                                </td>
+                                <td>
+                                    <input type="number" step="0.001" class="edit-time-input" 
+                                        value="${timeVal}" 
+                                        placeholder="未記録"
+                                        onchange="updateTimestampManual(${lineIdx}, ${charIdx}, this.value)">
+                                </td>
+                                <td>
+                                    <button class="btn" style="padding:2px 6px; font-size:0.75rem;" onclick="jumpToChar(${lineIdx}, ${charIdx})">
+                                        🎯 ここから再生
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                    rowCounter++;
+                });
+            });
+
+            if (rowCounter === 0) {
+                timelineTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">データがありません</td></tr>`;
+            } else {
+                timelineTableBody.innerHTML = html;
+            }
+        }
+
+        function deletePauseNode(lineIdx, charIdx) {
+            const line = state.lines[lineIdx];
+            if (line && line.chars[charIdx] && line.chars[charIdx].isPause) {
+                line.chars.splice(charIdx, 1);
+                line.chars.forEach((c, idx) => { c.charIndex = idx; });
+                if (state.currentLineIdx === lineIdx && state.currentCharIdx > charIdx) {
+                    state.currentCharIdx--;
+                }
+                renderPrompter();
+                renderTimelineTable();
+            }
+        }
+
+        function updateTimestampManual(lineIdx, charIdx, value) {
+            const val = parseFloat(value);
+            if (!isNaN(val)) {
+                state.lines[lineIdx].chars[charIdx].timestamp = val;
+            } else {
+                state.lines[lineIdx].chars[charIdx].timestamp = null;
+            }
+            renderPrompter();
+        }
+
+        function syncTimelineActiveRow() {
+            const activeRow = document.getElementById(`t-row-${state.currentLineIdx}-${state.currentCharIdx}`);
+            const container = document.querySelector('.timeline-table-container');
+            if (activeRow && container) {
+                // Scroll internal container ONLY, keeping main window/page scroll static
+                const rowTop = activeRow.offsetTop;
+                const rowHeight = activeRow.offsetHeight;
+                const containerScrollTop = container.scrollTop;
+                const containerHeight = container.clientHeight;
+
+                if (rowTop < containerScrollTop) {
+                    container.scrollTop = rowTop;
+                } else if (rowTop + rowHeight > containerScrollTop + containerHeight) {
+                    container.scrollTop = rowTop + rowHeight - containerHeight;
+                }
+            }
+        }
+
+        // --- EXPORT & PROJECT SAVING ---
+        exportBtn.addEventListener('click', () => {
+            exportModal.classList.add('open');
+            selectExportFormat('json');
+        });
+
+        closeExportModalBtn.addEventListener('click', () => {
+            exportModal.classList.remove('open');
+        });
+
+        document.getElementById('exportJsonCard').addEventListener('click', () => selectExportFormat('json'));
+        document.getElementById('exportSrtCard').addEventListener('click', () => selectExportFormat('srt'));
+        document.getElementById('exportCsvCard').addEventListener('click', () => selectExportFormat('csv'));
+
+        function selectExportFormat(fmt) {
+            exportFormat = fmt;
+            let previewText = '';
+
+            if (fmt === 'json') {
+                const projectData = {
+                    version: "1.0",
+                    audioFileName: state.audioFileName,
+                    lyricsRawText: state.lyricsRawText,
+                    lines: state.lines
+                };
+                previewText = JSON.stringify(projectData, null, 2);
+            } else if (fmt === 'srt') {
+                previewText = generateSRT();
+            } else if (fmt === 'csv') {
+                previewText = generateCSV();
+            }
+
+            exportPreviewArea.textContent = previewText;
+        }
+
+        function generateSRT() {
+            let srt = '';
+            let srtIndex = 1;
+
+            state.lines.forEach(line => {
+                const recordedChars = line.chars.filter(c => !c.isPause && c.timestamp !== null);
+                if (recordedChars.length > 0) {
+                    const startTime = recordedChars[0].timestamp;
+                    const endTime = recordedChars[recordedChars.length - 1].timestamp + 0.4; // End buffer
+
+                    srt += `${srtIndex}\n`;
+                    srt += `${formatSrtTime(startTime)} --> ${formatSrtTime(endTime)}\n`;
+                    srt += `${line.text}\n\n`;
+                    srtIndex++;
+                }
+            });
+            return srt;
+        }
+
+        function formatSrtTime(seconds) {
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            const millis = Math.floor((seconds % 1) * 1000);
+            return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(millis).padStart(3, '0')}`;
+        }
+
+        function generateCSV() {
+            let csv = 'Line,CharIndex,Character,Timestamp(sec),IsPause\n';
+            state.lines.forEach((line, lIdx) => {
+                line.chars.forEach((c, cIdx) => {
+                    const time = c.timestamp !== null ? c.timestamp.toFixed(3) : '';
+                    csv += `${lIdx + 1},${cIdx + 1},"${c.text}",${time},${c.isPause ? 1 : 0}\n`;
+                });
+            });
+            return csv;
+        }
+
+        downloadExportFileBtn.addEventListener('click', () => {
+            const content = exportPreviewArea.textContent;
+            let filename = `lyric_lip_sync_${new Date().toISOString().slice(0, 10)}`;
+            let mimeType = 'text/plain';
+
+            if (exportFormat === 'json') {
+                filename += '.json';
+                mimeType = 'application/json';
+            } else if (exportFormat === 'srt') {
+                filename += '.srt';
+            } else if (exportFormat === 'csv') {
+                filename += '.csv';
+                mimeType = 'text/csv';
+            }
+
+            const blob = new Blob([content], { type: mimeType });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+        });
+
+        // --- LOAD PROJECT JSON ---
+        loadProjectBtn.addEventListener('click', () => {
+            projectFileInput.click();
+        });
+
+        projectFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const data = JSON.parse(evt.target.result);
+                        if (data.lines && Array.isArray(data.lines)) {
+                            state.lines = data.lines;
+                            state.lyricsRawText = data.lyricsRawText || '';
+                            lyricsTextarea.value = state.lyricsRawText;
+                            state.currentLineIdx = 0;
+                            state.currentCharIdx = 0;
+                            renderPrompter();
+                            renderTimelineTable();
+                            alert('プロジェクトデータを読み込みました！');
+                        }
+                    } catch (err) {
+                        alert('JSONファイルの解析に失敗しました。');
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+    </script>
+</body>
+</html>
